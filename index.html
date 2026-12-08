@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline Entropy Generator — Air-Gapped Local TRNG</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+  <div class="top-bar">
+    <div class="header">
+      <h1>🛡️ Offline Entropy Generator</h1>
+    </div>
+    <button id="langToggle" class="lang-btn" onclick="toggleLanguage()" title="Switch language">RU</button>
+  </div>
+
+  <p id="subtitle" class="subtitle">
+    Air-gapped cryptographic key generator powered by local hardware & physical entropy (Mouse/Touch chaos, Screen metrics, CPU timing jitter, and OS HW CSPRNG). Works 100% offline.
+  </p>
+
+  <div class="controls-row">
+    <div class="control-select-group">
+      <label id="sourceLabel" for="sourceSelect">Select local entropy source:</label>
+      <select id="sourceSelect" onchange="handleSourceChange()">
+        <option value="all" data-en="0. [Multi-Stream] Combine all 4 local sources simultaneously (Max entropy)" data-ru="0. [Мульти-поток] Объединить все 4 локальных источника сразу (Макс. энтропия)">0. [Multi-Stream] Combine all 4 local sources simultaneously (Max entropy)</option>
+        <option value="mouse" data-en="1. Mouse / Touch Chaos — Cursor coordinates & microsecond intervals" data-ru="1. Хаос мыши / тачскрина — Координаты курсора и микросекундные интервалы">1. Mouse / Touch Chaos — Cursor coordinates & microsecond intervals</option>
+        <option value="screen" data-en="2. Screen & Environment Metrics — Resolution, pixel ratio, viewport & hardware" data-ru="2. Параметры экрана и среды — Разрешение, глубина цвета, окна и ядра CPU">2. Screen & Environment Metrics — Resolution, pixel ratio, viewport & hardware</option>
+        <option value="jitter" data-en="3. High-Resolution CPU Jitter — Microsecond execution timing fluctuations" data-ru="3. Микросекундный джиттер CPU — Флуктуации времени выполнения циклов процессора">3. High-Resolution CPU Jitter — Microsecond execution timing fluctuations</option>
+        <option value="csprng" data-en="4. Hardware OS CSPRNG — Pure Web Crypto API (crypto.getRandomValues)" data-ru="4. Аппаратный CSPRNG ОС — Чистый Web Crypto API (crypto.getRandomValues)">4. Hardware OS CSPRNG — Pure Web Crypto API (crypto.getRandomValues)</option>
+      </select>
+    </div>
+    <button id="generateBtn" class="btn-primary" onclick="harvestEntropy()">
+      Harvest Local Entropy
+    </button>
+  </div>
+
+  <!-- Interactive Mouse/Touch Entropy Pad -->
+  <div id="mousePadBox" class="mouse-pad-box">
+    <div class="mouse-pad-header">
+      <span id="mousePadLabel">Move cursor or swipe inside the pad to collect physical entropy:</span>
+      <span id="mouseCounter" class="mouse-counter">0 / 64 events</span>
+    </div>
+    <canvas id="entropyCanvas" width="1040" height="90"></canvas>
+  </div>
+
+  <div id="statusLog" class="status-log"></div>
+
+  <div id="resultBox" class="result-box">
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span id="metaSourceLabel">Active Sources</span>
+        <strong id="metaSource">—</strong>
+      </div>
+      <div class="meta-item">
+        <span id="metaBytesLabel">Entropy Pool Size</span>
+        <strong id="metaBytes">—</strong>
+      </div>
+    </div>
+
+    <div id="printableBlocks">
+      <div class="top-keys-grid">
+        <div class="key-box">
+          <div class="key-box-header">
+            <span id="hashLabel" class="hash-label">256-Bit Key (SHA-256)</span>
+            <button id="copyBtn" class="btn-copy-mini" onclick="copyText('hashOutput', 'copyBtn')">Copy</button>
+          </div>
+          <div id="hashOutput" class="hash-output"></div>
+        </div>
+
+        <div class="key-box">
+          <div class="key-box-header">
+            <span id="seedLabel" class="hash-label">BIP39 Seed Phrase (24 Words)</span>
+            <button id="copySeedBtn" class="btn-copy-mini" onclick="copyText('seedVal', 'copySeedBtn')">Copy</button>
+          </div>
+          <div id="seedVal" class="hash-output seed-output"></div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div id="hdSectionTitle" class="section-title">HD Bitcoin Addresses (from BIP39 Seed Phrase — Depth 3)</div>
+        <div class="table-wrap">
+          <table class="crypto-table">
+            <thead>
+              <tr>
+                <th>Standard</th>
+                <th id="thPath">Derivation Path</th>
+                <th id="thAddr">Bitcoin Address</th>
+                <th id="thWif">Private Key (WIF)</th>
+              </tr>
+            </thead>
+            <tbody id="hdTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div id="rawSectionTitle" class="section-title">Direct Mainnet P2PKH Keys (from Raw 256-Bit HEX)</div>
+        <div class="table-wrap">
+          <table class="crypto-table">
+            <thead>
+              <tr>
+                <th id="thFormat">Format</th>
+                <th id="thRawAddr">Bitcoin Address</th>
+                <th id="thRawWif">Private Key (WIF)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span id="compFormatLabel" class="std-badge">Compressed</span></td>
+                <td>
+                  <div class="cell-flex">
+                    <span id="compAddrVal" class="mono-val addr-highlight"></span>
+                    <button id="copyCompAddr" class="btn-copy-mini" onclick="copyText('compAddrVal', 'copyCompAddr')">Copy</button>
+                  </div>
+                </td>
+                <td>
+                  <div class="cell-flex">
+                    <span id="compWifVal" class="mono-val wif-highlight"></span>
+                    <button id="copyCompWif" class="btn-copy-mini" onclick="copyText('compWifVal', 'copyCompWif')">Copy</button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span id="uncompFormatLabel" class="std-badge">Uncompressed</span></td>
+                <td>
+                  <div class="cell-flex">
+                    <span id="uncompAddrVal" class="mono-val addr-highlight"></span>
+                    <button id="copyUncompAddr" class="btn-copy-mini" onclick="copyText('uncompAddrVal', 'copyUncompAddr')">Copy</button>
+                  </div>
+                </td>
+                <td>
+                  <div class="cell-flex">
+                    <span id="uncompWifVal" class="mono-val wif-highlight"></span>
+                    <button id="copyUncompWif" class="btn-copy-mini" onclick="copyText('uncompWifVal', 'copyUncompWif')">Copy</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <div class="raw-preview" id="rawPreview"></div>
+      <button id="printBtn" class="btn-print" onclick="window.print()">🖨️ Print HEX & Addresses</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

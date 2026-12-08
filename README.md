@@ -61,7 +61,7 @@ No build tools, Node.js, or local web server required.
 * When generating keys for real funds, use a clean, malware-free OS, stay completely offline, and clear your clipboard after copying sensitive data.
 * Zero data is ever stored in `localStorage`, `cookies`, or transmitted over the network.
 
-_____________________________________________________________________s
+_____________________________________________________________________
 
 # 🛡️ Offline Entropy Generator (Air-Gapped Local TRNG)
 

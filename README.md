@@ -1,3 +1,5 @@
+DEMO: https://do6r0.github.io/bitcoin-offline-wallet-generator/
+
 # 🛡️ Offline Entropy Generator (Air-Gapped Local TRNG)
 
 An autonomous cryptographic key and Bitcoin address generator that works **100% offline** (air-gapped). The application harvests physical and hardware entropy directly inside your browser, whitens it via SHA-256, and derives keys with zero external dependencies.
